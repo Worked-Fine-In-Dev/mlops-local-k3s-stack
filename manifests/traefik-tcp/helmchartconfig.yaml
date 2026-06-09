@@ -1,0 +1,30 @@
+# HelmChartConfig for the k3s-bundled Traefik chart.
+# Adds two TCP entrypoints so the laptop can reach feast-postgresql (5432)
+# and valkey (6379) via Traefik's LoadBalancer Service without kubectl
+# port-forward. `expose.default: true` causes k3s's ServiceLB to add these
+# ports to the traefik Service, making them accessible at localhost on the host.
+#
+# After ArgoCD syncs this, Traefik restarts automatically. Verify with:
+#   kubectl rollout status deployment/traefik -n kube-system
+#   nc -zv localhost 5432
+#   nc -zv localhost 6379
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    ports:
+      postgres:
+        port: 5432
+        expose:
+          default: true
+        exposedPort: 5432
+        protocol: TCP
+      valkey:
+        port: 6379
+        expose:
+          default: true
+        exposedPort: 6379
+        protocol: TCP

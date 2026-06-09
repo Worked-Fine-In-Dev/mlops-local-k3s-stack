@@ -1,0 +1,48 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argo-events
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  source:
+    repoURL: https://argoproj.github.io/argo-helm
+    chart: argo-events
+    targetRevision: 2.4.21
+    helm:
+      releaseName: argo-events
+      valuesObject:
+        crds:
+          install: true
+          keep: true
+        controller:
+          rbac:
+            enabled: true
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+        configs:
+          jetstream:
+            versions:
+              - version: latest
+                natsImage: nats:2.10-alpine
+                metricsExporterImage: natsio/prometheus-nats-exporter:0.14.0
+                configReloaderImage: natsio/nats-server-config-reloader:0.14.0
+                startCommand: /usr/local/bin/nats-server
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argo-events
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

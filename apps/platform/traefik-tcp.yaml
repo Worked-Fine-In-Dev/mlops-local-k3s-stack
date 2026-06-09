@@ -1,0 +1,27 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: traefik-tcp
+  namespace: argocd
+  annotations:
+    # Wave 1 — runs alongside traefik-middleware, before any data services (wave 3+).
+    # Traefik restarts after this syncs; IngressRouteTCPs in later waves will find
+    # the entrypoints already registered.
+    argocd.argoproj.io/sync-wave: "1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  source:
+    repoURL: http://gitea-http.gitea.svc:3000/platform/gitops-local
+    targetRevision: main
+    path: manifests/traefik-tcp
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

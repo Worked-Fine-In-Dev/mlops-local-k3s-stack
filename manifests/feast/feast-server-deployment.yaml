@@ -1,0 +1,116 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: feast-feature-server
+  namespace: feast
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: feast-feature-server
+  template:
+    metadata:
+      labels:
+        app: feast-feature-server
+    spec:
+      initContainers:
+        - name: wait-for-db
+          image: busybox:1.37
+          command:
+            - sh
+            - -c
+            - |
+              until nc -z feast-postgresql 5432; do
+                echo "waiting for postgresql..."; sleep 3
+              done
+      containers:
+        - name: feast
+          # Pinned to match the stack's feast==0.40.1 Python SDK
+          image: quay.io/feastdev/feature-server:0.62.0
+          command:
+            - feast
+          args:
+            - -c
+            - /etc/feast
+            - serve
+            - --host
+            - "0.0.0.0"
+            - --port
+            - "6566"
+          ports:
+            - containerPort: 6566
+              name: http
+          env:
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: feast-s3-credentials
+                  key: AWS_ACCESS_KEY_ID
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: feast-s3-credentials
+                  key: AWS_SECRET_ACCESS_KEY
+            - name: FEAST_S3_ENDPOINT_URL
+              value: http://minio.minio.svc.cluster.local:9000
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 6566
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          volumeMounts:
+            - name: feature-store-config
+              mountPath: /etc/feast
+              readOnly: true
+        - name: feast-ui
+          image: quay.io/feastdev/feature-server:0.62.0
+          command:
+            - feast
+          args:
+            - -c
+            - /etc/feast
+            - ui
+            - --host
+            - "0.0.0.0"
+            - --port
+            - "8888"
+          ports:
+            - containerPort: 8888
+              name: ui
+          env:
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: feast-s3-credentials
+                  key: AWS_ACCESS_KEY_ID
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: feast-s3-credentials
+                  key: AWS_SECRET_ACCESS_KEY
+            - name: FEAST_S3_ENDPOINT_URL
+              value: http://minio.minio.svc.cluster.local:9000
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: feature-store-config
+              mountPath: /etc/feast
+              readOnly: true
+      volumes:
+        - name: feature-store-config
+          # Created by bootstrap.sh — contains feature_store.yaml with the
+          # registry DSN, Valkey online store, and MinIO offline store config.
+          # Stored as a Secret (not ConfigMap) because it contains the DB password.
+          secret:
+            secretName: feast-feature-store

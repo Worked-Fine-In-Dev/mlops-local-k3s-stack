@@ -1,0 +1,43 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: evidently-service
+  namespace: evidently
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: kube-system-platform-sso@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: evidently.platform.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: evidently-service-internal
+                port:
+                  number: 8000
+---
+# No-SSO ingress for programmatic API access (RemoteWorkspace client).
+# All Evidently REST calls use /api/; the browser UI at / keeps SSO.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: evidently-api
+  namespace: evidently
+  annotations:
+    traefik.ingress.kubernetes.io/router.priority: "200"
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: evidently.platform.local
+      http:
+        paths:
+          - path: /api/
+            pathType: Prefix
+            backend:
+              service:
+                name: evidently-service-internal
+                port:
+                  number: 8000

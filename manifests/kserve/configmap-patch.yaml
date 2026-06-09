@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: inferenceservice-config
+  namespace: kserve
+data:
+  # Use Standard (Raw Deployment) mode — plain k8s Deployments, no Knative/Istio.
+  deploy: |-
+    {
+      "defaultDeploymentMode": "Standard"
+    }
+  # Configure ingress for Standard mode. We manage Ingress objects ourselves
+  # (dual-ingress pattern: SSO on UI, open on /v1/models), so disableIngressCreation=true.
+  # ingressGateway is required by the controller even when ingress creation is disabled.
+  ingress: |-
+    {
+      "enableGatewayApi": false,
+      "ingressGateway": "kserve/kserve-ingress-gateway",
+      "ingressClassName": "traefik",
+      "ingressDomain": "platform.local",
+      "urlScheme": "http",
+      "disableIngressCreation": true,
+      "disableIstioVirtualHost": true
+    }

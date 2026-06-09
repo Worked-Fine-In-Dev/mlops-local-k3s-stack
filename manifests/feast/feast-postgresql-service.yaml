@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: feast-postgresql
+  namespace: feast
+spec:
+  type: ClusterIP
+  selector:
+    app: feast-postgresql
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432

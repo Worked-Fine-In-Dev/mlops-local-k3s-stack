@@ -1,0 +1,63 @@
+---
+# KServe — K8s-native model serving in Standard (Raw) mode.
+#
+# Standard mode uses plain k8s Deployments + Services — no Knative/Istio needed.
+# Only cert-manager (already installed) is required as a prerequisite.
+#
+# Manifests vendored from GitHub release v0.18.0 (latest as of 2026-05).
+# Source: https://github.com/kserve/kserve/releases/tag/v0.18.0
+#
+# Two apps for ordering:
+#   1. kserve-crd  (wave 3) — CRDs only
+#   2. kserve      (wave 4) — controller + configmap patch → Standard mode + Traefik
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kserve-crd
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  source:
+    repoURL: http://gitea-http.gitea.svc:3000/platform/gitops-local
+    targetRevision: HEAD
+    path: manifests/kserve-crds
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kserve
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kserve
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  source:
+    repoURL: http://gitea-http.gitea.svc:3000/platform/gitops-local
+    targetRevision: HEAD
+    path: manifests/kserve
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kserve
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
