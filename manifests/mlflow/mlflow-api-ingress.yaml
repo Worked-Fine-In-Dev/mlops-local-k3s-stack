@@ -1,0 +1,31 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mlflow-tracking-api
+  namespace: mlflow
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.priority: "200"
+    traefik.ingress.kubernetes.io/force-ssl-redirect: "false"
+    # No SSO middleware — allows the MLflow Python SDK and CLI to reach the
+    # REST API paths without going through oauth2-proxy.
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: mlflow.platform.local
+      http:
+        paths:
+          - path: /api/
+            pathType: Prefix
+            backend:
+              service:
+                name: mlflow-tracking
+                port:
+                  number: 5000
+          - path: /ajax-api/
+            pathType: Prefix
+            backend:
+              service:
+                name: mlflow-tracking
+                port:
+                  number: 5000

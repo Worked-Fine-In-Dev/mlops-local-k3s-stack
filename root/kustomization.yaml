@@ -1,0 +1,25 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: argocd
+
+resources:
+  - ../bases/projects
+  - ../apps/platform/coredns-custom.yaml
+  - ../apps/platform/cert-manager.yaml
+  - ../apps/platform/external-secrets.yaml
+  - ../apps/platform/secret-stores.yaml
+  - ../apps/platform/traefik-middleware.yaml
+  - ../apps/platform/traefik-tcp.yaml
+  - ../apps/platform/argo-workflows.yaml
+  - ../apps/platform/argo-events.yaml
+  - ../apps/platform/oauth2-proxy.yaml
+  - ../apps/platform/argo-workflows-ingress.yaml
+  - ../apps/platform/argo-events-bus.yaml
+  - ../apps/platform/minio.yaml
+  - ../apps/platform/valkey.yaml
+  - ../apps/platform/mlflow.yaml
+  - ../apps/platform/feast.yaml
+  - ../apps/platform/evidently.yaml
+  - ../apps/platform/phoenix.yaml
+  - ../apps/platform/kserve.yaml

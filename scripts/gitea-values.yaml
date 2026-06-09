@@ -1,0 +1,58 @@
+# Top-level chart keys
+service:
+  http:
+    type: ClusterIP
+    port: 3000
+
+ingress:
+  enabled: true
+  className: traefik
+  hosts:
+    - host: gitea.platform.local
+      paths:
+        - path: /
+          pathType: Prefix
+
+persistence:
+  enabled: true
+  size: 2Gi
+
+resources:
+  requests:
+    cpu: 25m
+    memory: 128Mi
+  limits:
+    memory: 256Mi
+
+# Disable bundled databases — use SQLite instead
+postgresql:
+  enabled: false
+postgresql-ha:
+  enabled: false
+valkey-cluster:
+  enabled: false
+
+# Gitea-specific config (nested under gitea:)
+gitea:
+  admin:
+    username: platform
+    password: gitea-local-password
+    email: admin@platform.local
+
+  config:
+    database:
+      DB_TYPE: sqlite3
+    session:
+      PROVIDER: memory
+    cache:
+      ADAPTER: memory
+    queue:
+      TYPE: level
+    server:
+      DOMAIN: gitea.platform.local
+      ROOT_URL: http://gitea.platform.local
+      HTTP_PORT: 3000
+    security:
+      INSTALL_LOCK: true
+    service:
+      DISABLE_REGISTRATION: true

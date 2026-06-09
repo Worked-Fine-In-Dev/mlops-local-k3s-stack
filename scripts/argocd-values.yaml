@@ -1,0 +1,108 @@
+global:
+  domain: argocd.platform.local
+
+configs:
+  params:
+    server.insecure: true
+  cm:
+    admin.enabled: "true"
+    url: "http://argocd.platform.local"
+    kustomize.buildOptions: "--load-restrictor LoadRestrictionsNone"
+    dex.config: |
+      connectors:
+        - type: oidc
+          id: gitea
+          name: Gitea
+          config:
+            issuer: http://gitea.platform.local
+            clientID: $dex-gitea-secret:client-id
+            clientSecret: $dex-gitea-secret:client-secret
+            redirectURI: http://argocd.platform.local/api/dex/callback
+            insecureSkipEmailVerified: true
+            insecureEnableGroups: true
+            scopes:
+              - openid
+              - profile
+              - email
+            userIDKey: preferred_username
+            userNameKey: preferred_username
+  rbac:
+    policy.default: role:admin
+
+server:
+  initContainers:
+    - name: wait-for-dex
+      image: busybox:latest
+      command:
+        - sh
+        - -c
+        - |
+          # Dex on argocd-dex-server:5556 only starts listening once it has
+          # successfully fetched Gitea's OIDC config. Block argocd-server
+          # until Dex is actually serving so the OIDC provider query in
+          # argocd-server's init phase doesn't hit "connection refused".
+          echo "Waiting for Dex on argocd-dex-server:5556..."
+          until wget -q -T 3 --no-check-certificate --spider https://argocd-dex-server:5556/api/dex/.well-known/openid-configuration 2>/dev/null; do
+            echo "Dex not serving yet, retrying in 3s..."
+            sleep 3
+          done
+          echo "Dex is serving."
+  service:
+    type: ClusterIP
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+    hostname: argocd.platform.local
+    tls: false
+
+dex:
+  initContainers:
+    - name: wait-for-gitea
+      image: busybox:latest
+      command:
+        - sh
+        - -c
+        - |
+          # Dex's gitea OIDC connector fetches Gitea's discovery doc at
+          # startup. If Gitea is not yet reachable (cluster restart, slow
+          # traefik/gitea boot), Dex aborts initialization and never serves
+          # on :5556. Block Dex until Gitea returns a valid OIDC discovery
+          # response so it always boots into a serving state.
+          echo "Waiting for Gitea OIDC discovery..."
+          until wget -q -T 3 -O - http://gitea.platform.local/.well-known/openid-configuration 2>/dev/null | grep -q '"issuer"'; do
+            echo "Gitea not ready, retrying in 3s..."
+            sleep 3
+          done
+          echo "Gitea OIDC is ready."
+
+applicationSet:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 128Mi
+
+controller:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 512Mi
+    limits:
+      memory: 2Gi
+
+repoServer:
+  resources:
+    requests:
+      cpu: 25m
+      memory: 256Mi
+    limits:
+      memory: 1500Mi
+
+redis:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 64Mi

@@ -1,0 +1,22 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mlflow-tracking
+  namespace: mlflow
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: kube-system-platform-sso@kubernetescrd
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/force-ssl-redirect: "false"
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: mlflow.platform.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mlflow-tracking
+                port:
+                  number: 5000

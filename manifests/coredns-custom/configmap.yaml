@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns-custom
+  namespace: kube-system
+data:
+  # Imported by CoreDNS via `import /etc/coredns/custom/*.override` in the
+  # main Corefile. These rewrites make *.platform.local hostnames resolve to the
+  # correct in-cluster services, so pods (Dex, oauth2-proxy, etc.) can reach
+  # them using the same hostname the browser uses. This ConfigMap is NOT
+  # managed by the k3s addon reconciler, so it persists across cluster restarts.
+  platform.override: |
+    rewrite name exact gitea.platform.local traefik.kube-system.svc.cluster.local
+    rewrite name exact argocd.platform.local argocd-server.argocd.svc.cluster.local
+    rewrite name exact oauth2-proxy.platform.local oauth2-proxy.oauth2-proxy.svc.cluster.local
+    rewrite name exact minio.platform.local traefik.kube-system.svc.cluster.local
+    rewrite name exact minio-api.platform.local traefik.kube-system.svc.cluster.local
+    rewrite name exact argo-workflows.platform.local traefik.kube-system.svc.cluster.local
+    rewrite name exact feast.platform.local traefik.kube-system.svc.cluster.local
+    rewrite name exact evidently.platform.local traefik.kube-system.svc.cluster.local

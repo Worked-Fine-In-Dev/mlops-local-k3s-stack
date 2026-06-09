@@ -1,0 +1,39 @@
+# Expose Gitea's container registry (port 3000) as a NodePort so that tools
+# running on the Mac (docker push, crane, etc.) can reach it at
+# localhost:30003 without TLS.
+#
+# Why this exists:
+#   Docker with containerd-snapshotter delegates push to containerd, which
+#   ignores daemon.json's insecure-registries.  Docker *always* treats
+#   127.0.0.0/8 as insecure, and Rancher Desktop automatically forwards
+#   NodePort services to the Mac host's localhost, so pushing to
+#   localhost:30003 avoids all TLS complexity.
+#
+# Push workflow:
+#   docker build -t gitea.platform.local/platform/<image>:<tag> .
+#   docker login localhost:30003 -u platform -p gitea-local-password
+#   docker tag  gitea.platform.local/platform/<image>:<tag> \
+#               localhost:30003/platform/<image>:<tag>
+#   docker push localhost:30003/platform/<image>:<tag>
+#
+# k3s pulls from gitea.platform.local (via /etc/rancher/k3s/registries.yaml).
+# The image is the same in Gitea regardless of which hostname was used to push.
+apiVersion: v1
+kind: Service
+metadata:
+  name: gitea-registry-nodeport
+  namespace: gitea
+  labels:
+    app.kubernetes.io/component: registry-nodeport
+    app.kubernetes.io/managed-by: manual
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/instance: gitea
+    app.kubernetes.io/name: gitea
+  ports:
+    - name: registry
+      protocol: TCP
+      port: 3000
+      targetPort: 3000
+      nodePort: 30003

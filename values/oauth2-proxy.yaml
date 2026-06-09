@@ -1,0 +1,72 @@
+# oauth2-proxy — Gitea OIDC ForwardAuth gateway for *.platform.local
+#
+# After deployment, protect any service Ingress by adding:
+#   annotations:
+#     traefik.ingress.kubernetes.io/router.middlewares: kube-system-platform-sso@kubernetescrd
+#
+# Do NOT add that annotation to:
+#   - gitea Ingress (it's the identity provider)
+#   - oauth2-proxy Ingress (it's the auth service itself)
+#   - argocd-server Ingress (uses Dex OIDC natively)
+
+proxyVarsAsSecrets: false
+
+config:
+  clientID: ""
+  clientSecret: ""
+  cookieSecret: ""
+
+extraArgs:
+  - --provider=oidc
+  - --oidc-issuer-url=http://gitea.platform.local
+  - --redirect-url=http://oauth2-proxy.platform.local/oauth2/callback
+  - --scope=openid profile email
+  - --oidc-email-claim=preferred_username
+  - --insecure-oidc-allow-unverified-email=true
+  - --email-domain=*
+  - --upstream=static://200
+  - --reverse-proxy=true
+  - --skip-provider-button=true
+  - --cookie-domain=.platform.local
+  - --whitelist-domain=.platform.local
+  - --cookie-secure=false
+  - --cookie-name=_oauth2_proxy
+  - --cookie-expire=168h
+  - --http-address=0.0.0.0:4180
+  - --set-xauthrequest=true
+  - --pass-access-token=true
+  - --pass-authorization-header=true
+
+extraEnv:
+  - name: OAUTH2_PROXY_CLIENT_ID
+    valueFrom:
+      secretKeyRef:
+        name: oauth2-proxy-credentials
+        key: client-id
+  - name: OAUTH2_PROXY_CLIENT_SECRET
+    valueFrom:
+      secretKeyRef:
+        name: oauth2-proxy-credentials
+        key: client-secret
+  - name: OAUTH2_PROXY_COOKIE_SECRET
+    valueFrom:
+      secretKeyRef:
+        name: oauth2-proxy-credentials
+        key: cookie-secret
+
+ingress:
+  enabled: true
+  className: traefik
+  hosts:
+    - oauth2-proxy.platform.local
+  path: /
+  pathType: Prefix
+
+replicaCount: 1
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 64Mi

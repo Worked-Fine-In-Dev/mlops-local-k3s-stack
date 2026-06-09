@@ -1,0 +1,60 @@
+# MinIO standalone — local MLOps artifact store
+# Console: http://minio.platform.local
+# S3 API:  http://minio-api.platform.local
+#
+# Credentials stored in Secret 'minio-credentials' (created by bootstrap.sh):
+#   rootUser     → key: rootUser
+#   rootPassword → key: rootPassword
+
+mode: standalone
+
+image:
+  tag: RELEASE.2025-09-07T16-13-09Z
+
+existingSecret: minio-credentials
+
+persistence:
+  enabled: true
+  size: 10Gi
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
+
+ingress:
+  enabled: true
+  ingressClassName: traefik
+  hosts:
+    - minio-api.platform.local
+  path: /
+  pathType: Prefix
+
+consoleIngress:
+  enabled: true
+  ingressClassName: traefik
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: kube-system-platform-sso@kubernetescrd
+  hosts:
+    - minio.platform.local
+  path: /
+  pathType: Prefix
+
+# Create buckets on startup
+buckets:
+  - name: mlflow
+    policy: none
+    purge: false
+  - name: feast-offline
+    policy: none
+    purge: false
+
+# OIDC configured via mc admin config set in the KV store (named provider identity_openid:gitea)
+# No env vars here to avoid duplicate client_id conflict
+
+# Disable metrics scraping (no Prometheus locally)
+metrics:
+  serviceMonitor:
+    enabled: false

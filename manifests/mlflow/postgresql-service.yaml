@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: mlflow-postgresql
+  namespace: mlflow
+spec:
+  selector:
+    app: mlflow-postgresql
+  ports:
+    - name: postgresql
+      port: 5432
+      targetPort: 5432

@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mlflow-tracking
+  namespace: mlflow
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mlflow-tracking
+  template:
+    metadata:
+      labels:
+        app: mlflow-tracking
+    spec:
+      initContainers:
+        - name: wait-for-db
+          image: busybox:1.37
+          command:
+            - sh
+            - -c
+            - |
+              until nc -z mlflow-postgresql 5432; do
+                echo "waiting for postgresql..."; sleep 3
+              done
+      containers:
+        - name: mlflow
+          image: ghcr.io/mlflow/mlflow:v3.11.1
+          command: ["sh", "-c"]
+          args:
+            - |
+              pip install --quiet psycopg2-binary boto3 &&
+              mlflow server \
+                --host 0.0.0.0 \
+                --port 5000 \
+                --allowed-hosts mlflow.platform.local,mlflow-tracking.mlflow.svc:*,mlflow-tracking.mlflow.svc.cluster.local:*,localhost:*,127.0.0.1:*,localhost,127.0.0.1 \
+                --cors-allowed-origins http://mlflow.platform.local \
+                --backend-store-uri "$MLFLOW_BACKEND_STORE_URI" \
+                --default-artifact-root "$MLFLOW_DEFAULT_ARTIFACT_ROOT" \
+                --artifacts-destination "$MLFLOW_DEFAULT_ARTIFACT_ROOT" \
+                --serve-artifacts
+          ports:
+            - containerPort: 5000
+          env:
+            - name: MLFLOW_BACKEND_STORE_URI
+              valueFrom:
+                secretKeyRef:
+                  name: mlflow-db-uri
+                  key: uri
+            - name: MLFLOW_DEFAULT_ARTIFACT_ROOT
+              value: s3://mlflow/
+            - name: MLFLOW_S3_ENDPOINT_URL
+              value: http://minio.minio.svc.cluster.local:9000
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: mlflow-s3-credentials
+                  key: AWS_ACCESS_KEY_ID
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: mlflow-s3-credentials
+                  key: AWS_SECRET_ACCESS_KEY
+
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 2Gi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 10
+            periodSeconds: 10

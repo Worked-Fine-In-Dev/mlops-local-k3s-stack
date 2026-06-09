@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: valkey-config
+  namespace: valkey
+data:
+  valkey.conf: |
+    bind 0.0.0.0
+    port 6379
+    # AOF persistence — data survives pod restarts
+    appendonly yes
+    appendfsync everysec
+    # No auth — cluster-internal only, not exposed via Ingress
+    protected-mode no
+    # Keep memory bounded for a dev cluster
+    maxmemory 256mb
+    maxmemory-policy allkeys-lru
+    # Save dir matches the PVC mountPath
+    dir /data
